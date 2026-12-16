@@ -53,7 +53,7 @@ async function cmdAsk(args) {
       : "Couldn't reach Caelia's brain right now — the question is saved.";
   }
   return replyText(r.data?.result) ||
-    "Caelia's brain received this. Her reasoning model isn't attached yet, so she has no spoken answer.";
+    "Caelia got your message but couldn't answer it. Please try again.";
 }
 
 // Main entry: called by bot.js on every message in a mapped channel or owner DM.

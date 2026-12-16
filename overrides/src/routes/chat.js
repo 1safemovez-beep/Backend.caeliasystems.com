@@ -47,7 +47,11 @@ chatRouter.post("/chat", async (req, res, next) => {
       sources: Array.isArray(result?.sources) ? result.sources : [],
       note: reply
         ? undefined
-        : "Caelia's brain received this and logged it. Her reasoning model isn't attached yet, so she has no spoken answer.",
+        : result?.held
+          ? "Caelia held that message for safety, so she didn't answer. Try saying it another way."
+          : result?.modelError
+            ? `Caelia got your message, but her answer failed (${String(result.modelError).slice(0, 60)}). Please try again.`
+            : "Caelia got your message but couldn't answer it. Please try again.",
     });
   } catch (e) { next(e); }
 });
