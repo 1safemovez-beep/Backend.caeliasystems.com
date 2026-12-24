@@ -70,13 +70,14 @@ caeliaRouter.post("/caelia/lessons/:id/approve", async (req, res) => {
   relay(res, await brainCall(`/api/brain/lessons/${req.params.id}/approve`, "POST", {}));
 });
 
-// POST /api/caelia/speak { text } — her spoken voice as an MP3 (base64), made by the brain.
+// POST /api/caelia/speak { text, style, next } — her spoken voice as an MP3 (base64), made by the brain.
 caeliaRouter.post("/caelia/speak", async (req, res, next) => {
   try {
     const text = req.body?.text;
     if (typeof text !== "string" || !text.trim()) return res.status(400).json({ ok: false, error: "TEXT_REQUIRED" });
     if (text.length > 1000) return res.status(413).json({ ok: false, error: "TEXT_TOO_LONG" });
     safeAudit("speak", { len: text.length });
-    relay(res, await brainCall("/api/brain/speak", "POST", { text }));
+    const style = /^[a-z]{1,20}$/.test(req.body.style || "") ? req.body.style : undefined;
+    relay(res, await brainCall("/api/brain/speak", "POST", { text, style, next: req.body.next === true }));
   } catch (e) { next(e); }
 });
