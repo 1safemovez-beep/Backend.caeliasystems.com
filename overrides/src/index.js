@@ -23,6 +23,8 @@ import { automationsRouter } from "./routes/automations.js";
 import { analyticsRouter } from "./routes/analytics.js";
 import { enginesRouter } from "./routes/engines.js";
 import { teachRouter } from "./routes/teach.js";
+import { roomsRouter } from "./routes/rooms.js";
+import { guestRouter } from "./routes/guest.js";
 import { failsafeRouter } from "./routes/failsafe.js";
 import { overrideRouter } from "./routes/override.js";
 import { agentsRouter } from "./routes/agents.js";
@@ -61,6 +63,7 @@ app.use(cors);
 
 app.use(healthRouter); // public
 app.use(statusRouter); // public status page (non-sensitive only)
+app.use(guestRouter); // public: the Guest Room door, by invitation key only
 app.use("/api", requireAuth); // everything below is owner-only
 app.use("/api", chatRouter);
 app.use("/api", memoryRouter);
@@ -71,6 +74,7 @@ app.use("/api", automationsRouter);
 app.use("/api", analyticsRouter);
 app.use("/api", enginesRouter);
 app.use("/api", teachRouter);
+app.use("/api", roomsRouter); // Classroom, Strategy Room and Guest Room
 app.use("/api", failsafeRouter);
 app.use("/api", overrideRouter);
 app.use("/api", agentsRouter);
