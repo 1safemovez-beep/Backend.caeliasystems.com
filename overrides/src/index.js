@@ -15,6 +15,7 @@ import { checkReadiness } from "./engines/quantvantage.js";
 import { healthRouter } from "./routes/health.js";
 import { statusRouter } from "./routes/status.js";
 import { chatRouter } from "./routes/chat.js";
+import { visitorRouter } from "./routes/visitor.js";
 import { memoryRouter } from "./routes/memory.js";
 import { tasksRouter } from "./routes/tasks.js";
 import { notesRouter } from "./routes/notes.js";
@@ -61,6 +62,7 @@ app.use(cors);
 
 app.use(healthRouter); // public
 app.use(statusRouter); // public status page (non-sensitive only)
+app.use("/api", visitorRouter); // public: visitor chat only, reaches nothing private
 app.use("/api", requireAuth); // everything below is owner-only
 app.use("/api", chatRouter);
 app.use("/api", memoryRouter);
