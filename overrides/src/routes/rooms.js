@@ -6,7 +6,7 @@ import { brainCall } from "../services/brainClient.js";
 export const roomsRouter = Router();
 
 const ROOMS = ["classroom", "strategy", "guest"];
-const DO = ["say", "retry", "door", "away", "cards", "invite", "uninvite"];
+const DO = ["say", "retry", "door", "away", "cards", "invite", "uninvite", "introduce", "subject", "through"];
 const CARD = ["work", "move", "yes", "no", "notyet", "keep", "shrink", "delete"];
 const relay = (res, r) => res.status(r.ok ? 200 : (r.status || 502)).json(r.ok ? r.data : { ok: false, ...(r.data || {}), error: r.error });
 const go = (allowed, path) => async (req, res, next) => {
