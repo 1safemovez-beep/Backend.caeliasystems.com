@@ -14,6 +14,8 @@ const go = (allowed, path) => async (req, res, next) => {
   if (!ROOMS.includes(p.room) || !allowed(p)) return res.status(404).json({ ok: false, error: "NOT_FOUND" });
   try { relay(res, await brainCall("/api/brain/rooms/" + p.room + path(p), req.method, req.method === "GET" ? undefined : req.body || {})); } catch (e) { next(e); }
 };
+// The names of her private rooms. The public page does not know them until she is signed in.
+roomsRouter.get("/rooms", async (req, res, next) => { try { relay(res, await brainCall("/api/brain/rooms", "GET")); } catch (e) { next(e); } });
 roomsRouter.get("/rooms/:room", go(() => true, () => ""));
 roomsRouter.get("/rooms/:room/workbook", go(() => true, () => "/workbook"));
 roomsRouter.post("/rooms/:room/:what", go((p) => DO.includes(p.what), (p) => "/" + p.what));
