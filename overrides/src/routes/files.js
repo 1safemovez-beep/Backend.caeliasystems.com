@@ -18,8 +18,9 @@ const upload = multer({
 filesRouter.get("/files", (_req, res) => {
   res.json({ ok: true, files: all("SELECT * FROM files_meta ORDER BY id DESC") });
 });
+// Text goes straight in; PDFs and pictures are read by her model in the brain.
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|html?|xml|log|js|ts|py|css|yml|yaml)$/i;
-const isText = (f) => /^text\//.test(f.mimetype) || /json|xml|csv/.test(f.mimetype) || TEXT_EXT.test(f.originalname);
+const isText = (f) => /^text\//.test(f.mimetype) || /^application\/(json|xml|csv)$|\+(json|xml)$/.test(f.mimetype) || TEXT_EXT.test(f.originalname);
 
 // Stores the file, then hands readable text to Caelia's brain as study material.
 // The reply always says what happened to the brain step. It never claims she received more than she did.
@@ -29,17 +30,29 @@ filesRouter.post("/files", upload.single("file"), audit("upload", "file"), async
     const r = run("INSERT INTO files_meta (filename, original_name, mime, size, uploaded_by) VALUES (?,?,?,?,?)",
       req.file.filename, req.file.originalname, req.file.mimetype, req.file.size, "alicia");
     const meta = get("SELECT * FROM files_meta WHERE id=?", r.lastInsertRowid);
-    let brain = { sent: false, reason: "NOT_READABLE_YET", note: "Saved. Caelia can read text files right now (txt, md, csv, json, html). Other types are stored but she cannot read them yet." };
+    let brain = { sent: false, reason: "NOT_READABLE", note: `Saved. Caelia cannot read .${String(req.file.originalname || "").split(".").pop().toLowerCase() || "that kind of"} files yet. She reads text files, PDFs and pictures (PNG, JPEG, GIF, WebP).` };
+    const PIC = /^image\/(png|jpe?g|gif|webp)$/i;
+    const stored = join(config.storageDir, req.file.filename);
     if (isText(req.file)) {
       let text = "";
-      try { text = (await readFile(join(config.storageDir, req.file.filename), "utf8")).trim(); } catch { /* handled below */ }
+      try { text = (await readFile(stored, "utf8")).trim(); } catch { /* handled below */ }
       if (!text) brain = { sent: false, reason: "EMPTY", note: "Saved, but the file has no readable text." };
-      else if (text.length > 60000) brain = { sent: false, reason: "TOO_LONG", note: "Saved, but it is over 60,000 characters. Send it to her in pieces." };
+      else if (text.length > 60000) brain = { sent: false, reason: "TOO_LONG", note: "Saved, but it is over 60,000 characters. Send it in pieces." };
       else {
         const b = await brainCall("/api/brain/material", "POST", { title: req.file.originalname, text });
         brain = b.ok && b.data?.ok
           ? { sent: true, parts: b.data.parts, saved: b.data.saved, note: "Caelia received it as study material." }
           : { sent: false, reason: b.error || b.data?.error || "BRAIN_REFUSED", note: "Saved here, but the brain did not take it." };
+      }
+    } else if (req.file.mimetype === "application/pdf" || PIC.test(req.file.mimetype || "")) {
+      if (req.file.size > 10 * 1024 * 1024) brain = { sent: false, reason: "TOO_BIG", note: "Saved, but it is over 10 MB, which is the most she can read at once." };
+      else {
+        let data = "";
+        try { data = (await readFile(stored)).toString("base64"); } catch { /* handled below */ }
+        const b = data ? await brainCall("/api/brain/material/file", "POST", { title: req.file.originalname, mime: req.file.mimetype, data }) : { ok: false, error: "FILE_UNREADABLE" };
+        brain = b.ok && b.data?.ok
+          ? { sent: true, parts: b.data.parts, saved: b.data.saved, note: "Caelia read it and filed what she found as study material." }
+          : { sent: false, reason: b.data?.error || b.error || "BRAIN_REFUSED", note: "Saved here. " + (b.data?.error || "Caelia could not read it just now.") };
       }
     }
     res.json({ ok: true, ...meta, brain });
