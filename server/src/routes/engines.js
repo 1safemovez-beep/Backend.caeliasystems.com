@@ -4,7 +4,11 @@ import { quantvantageEngine, personalEngine, checkReadiness, engineJobs } from "
 import { audit } from "../middleware/audit.js";
 export const enginesRouter = Router();
 
-const registry = { "qv-pro": quantvantageEngine, "personal-commercial": personalEngine };
+// The Motherboard page asks for "qvpro" and "personal"; older callers use the long names. Both work.
+const registry = {
+  "qv-pro": quantvantageEngine, "qvpro": quantvantageEngine,
+  "personal-commercial": personalEngine, "personal": personalEngine,
+};
 
 enginesRouter.get("/engines", (_req, res) => {
   const dbEngines = all("SELECT * FROM engines");
@@ -48,7 +52,10 @@ enginesRouter.post("/engines/:id/run", audit("run", "engine"), async (req, res, 
   try {
     const eng = registry[req.params.id];
     if (!eng) return res.status(404).json({ ok: false, error: "UNKNOWN_ENGINE" });
-    const result = await eng.run(req.body?.params || req.body || {});
+    const params = { ...(req.body?.params || req.body || {}) };
+    // The Motherboard page sends the text as "q"; the engines call it target_name.
+    if (!params.target_name && params.q) { params.target_name = String(params.q).slice(0, 200); params.context_notes ??= String(params.q); }
+    const result = await eng.run(params);
     if (!result.ok && result.error === "BAD_INPUT") return res.status(400).json({ ok: true, engine: eng.id, ...result });
     res.json({ ok: true, engine: eng.id, ...result });
   } catch (e) { next(e); }

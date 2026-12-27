@@ -27,5 +27,9 @@ async function call(path, { method = "GET", body } = {}) {
 
 export const brainClient = {
   health: () => call(config.brainHealthPath),
+  // Study material for Caelia (title + text, up to 60,000 characters).
+  material: (title, text) => call("/api/brain/material", { method: "POST", body: { title, text } }),
+  // A note to her memory desk.
+  note: (text) => call("/api/brain/memory/notes", { method: "POST", body: { text } }),
   chat: (message) => call(config.brainChatPath, { method: "POST", body: { message } }),
 };
