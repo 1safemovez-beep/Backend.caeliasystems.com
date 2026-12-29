@@ -70,6 +70,35 @@ caeliaRouter.post("/caelia/lessons/:id/approve", async (req, res) => {
   relay(res, await brainCall(`/api/brain/lessons/${req.params.id}/approve`, "POST", {}));
 });
 
+// Her memory desk, for the card inside Hidden Admin. Same sign-in as everything else here; no second token.
+const MEM_READ = { "": [], "/log": ["date", "format"], "/items": ["container", "status"], "/search": ["q", "container"] };
+const memRead = (at) => async (req, res, next) => {
+  try {
+    const q = new URLSearchParams();
+    for (const k of MEM_READ[at]) if (typeof req.query[k] === "string" && req.query[k]) q.set(k, req.query[k].slice(0, 300));
+    relay(res, await brainCall("/api/brain/memory" + at + (q.size ? "?" + q : "")));
+  } catch (e) { next(e); }
+};
+for (const at of Object.keys(MEM_READ)) caeliaRouter.get("/caelia/memory" + at, memRead(at));
+caeliaRouter.post("/caelia/memory/notes", async (req, res, next) => {
+  try {
+    const text = req.body?.text;
+    if (typeof text !== "string" || !text.trim()) return res.status(400).json({ ok: false, error: "TEXT_REQUIRED" });
+    safeAudit("memory-note", { len: text.length });
+    relay(res, await brainCall("/api/brain/memory/notes", "POST", { text }));
+  } catch (e) { next(e); }
+});
+caeliaRouter.post("/caelia/memory/items/:id/:action", async (req, res, next) => {
+  try {
+    const { id, action } = req.params;
+    if (!/^[A-Za-z0-9_-]+$/.test(id) || !["approve", "reject", "file", "discard", "answer", "restore"].includes(action)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    safeAudit("memory-" + action, { id });
+    const body = {};
+    for (const k of ["container", "type", "keep", "answer"]) if (typeof req.body?.[k] === "string") body[k] = req.body[k].slice(0, 1000);
+    relay(res, await brainCall(`/api/brain/memory/items/${id}/${action}`, "POST", body));
+  } catch (e) { next(e); }
+});
+
 // POST /api/caelia/speak { text, style, next } — her spoken voice as an MP3 (base64), made by the brain.
 caeliaRouter.post("/caelia/speak", async (req, res, next) => {
   try {
