@@ -99,6 +99,50 @@ caeliaRouter.post("/caelia/memory/items/:id/:action", async (req, res, next) => 
   } catch (e) { next(e); }
 });
 
+// Her skill box: learned, still to learn, and new ones Alicia adds.
+const SKILL_ID = /^[A-Za-z0-9_-]+$/;
+caeliaRouter.get("/caelia/skills", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/skills")); } catch (e) { next(e); } });
+caeliaRouter.get("/caelia/skills/:id", async (req, res, next) => {
+  try {
+    if (!SKILL_ID.test(req.params.id)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    relay(res, await brainCall("/api/brain/skills/" + req.params.id));
+  } catch (e) { next(e); }
+});
+caeliaRouter.post("/caelia/skills", async (req, res, next) => {
+  try {
+    const body = {};
+    for (const k of ["id", "title", "use", "guide"]) if (typeof req.body?.[k] === "string") body[k] = req.body[k];
+    safeAudit("skill-save", { id: body.id || "new" });
+    relay(res, await brainCall("/api/brain/skills", "POST", body));
+  } catch (e) { next(e); }
+});
+caeliaRouter.post("/caelia/skills/:id/:action", async (req, res, next) => {
+  try {
+    const { id, action } = req.params;
+    if (!SKILL_ID.test(id) || !["learned", "learning", "remove"].includes(action)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    safeAudit("skill-" + action, { id });
+    relay(res, await brainCall(`/api/brain/skills/${id}/${action}`, "POST", {}));
+  } catch (e) { next(e); }
+});
+
+// Tasks Alicia and Caelia share. (The older /api/tasks list stays on this server and Caelia never sees it.)
+caeliaRouter.get("/caelia/tasks", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/tasks")); } catch (e) { next(e); } });
+caeliaRouter.post("/caelia/tasks", async (req, res, next) => {
+  try {
+    if (typeof req.body?.title !== "string" || !req.body.title.trim()) return res.status(400).json({ ok: false, error: "Say what needs doing." });
+    safeAudit("task-add", {});
+    relay(res, await brainCall("/api/brain/tasks", "POST", { title: req.body.title.slice(0, 300) }));
+  } catch (e) { next(e); }
+});
+caeliaRouter.post("/caelia/tasks/:id/:action", async (req, res, next) => {
+  try {
+    const { id, action } = req.params;
+    if (!SKILL_ID.test(id) || !["check", "back", "remove"].includes(action)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    safeAudit("task-" + action, { id });
+    relay(res, await brainCall(`/api/brain/tasks/${id}/${action}`, "POST", typeof req.body?.note === "string" ? { note: req.body.note.slice(0, 500) } : {}));
+  } catch (e) { next(e); }
+});
+
 // POST /api/caelia/speak { text, style, next } — her spoken voice as an MP3 (base64), made by the brain.
 caeliaRouter.post("/caelia/speak", async (req, res, next) => {
   try {
