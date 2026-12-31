@@ -88,6 +88,36 @@ caeliaRouter.post("/caelia/memory/notes", async (req, res, next) => {
     relay(res, await brainCall("/api/brain/memory/notes", "POST", { text }));
   } catch (e) { next(e); }
 });
+// Caelia works through her own memory. Start it, look, undo it, and settle the few things only Alicia can.
+for (const at of ["/mind", "/kept"]) caeliaRouter.get("/caelia/memory" + at, async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/memory" + at)); } catch (e) { next(e); } });
+for (const at of ["/mind/start", "/mind/undo"]) caeliaRouter.post("/caelia/memory" + at, async (_req, res, next) => { try { safeAudit("memory" + at.replace(/\//g, "-"), {}); relay(res, await brainCall("/api/brain/memory" + at, "POST", {})); } catch (e) { next(e); } });
+caeliaRouter.post("/caelia/memory/mind/settle", async (req, res, next) => {
+  try {
+    const { id, ids, what, words } = req.body || {}; const good = (i) => typeof i === "string" && /^[A-Za-z0-9_-]+$/.test(i);
+    if (!["yes", "no", "say"].includes(what) || !(good(id) || (Array.isArray(ids) && ids.length && ids.length <= 300 && ids.every(good)))) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    safeAudit("memory-settle", { what, n: Array.isArray(ids) ? ids.length : 1 });
+    relay(res, await brainCall("/api/brain/memory/mind/settle", "POST", { id, ids: Array.isArray(ids) ? ids : undefined, what, words: typeof words === "string" ? words.slice(0, 1000) : undefined }));
+  } catch (e) { next(e); }
+});
+
+// The Motherboard's lists, shared with Caelia, and what she can really reach.
+caeliaRouter.get("/caelia/connections", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/connections")); } catch (e) { next(e); } });
+caeliaRouter.get("/caelia/boards", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/boards")); } catch (e) { next(e); } });
+caeliaRouter.post("/caelia/boards/:board", async (req, res, next) => {
+  try {
+    if (!["notes", "apps", "agents", "automations", "money", "safe"].includes(req.params.board)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    const list = (v) => (Array.isArray(v) ? v.slice(0, 500) : []); safeAudit("board-" + req.params.board, {});
+    relay(res, await brainCall("/api/brain/boards/" + req.params.board, "POST", { put: list(req.body?.put), remove: list(req.body?.remove) }));
+  } catch (e) { next(e); }
+});
+caeliaRouter.post("/caelia/boards/safe/file", async (req, res, next) => {
+  try {
+    const { name, mime, contentBase64 } = req.body || {};
+    if (typeof name !== "string" || !name.trim() || typeof contentBase64 !== "string" || !contentBase64) return res.status(400).json({ ok: false, error: "Choose a file first." });
+    safeAudit("safe-file", { len: contentBase64.length });
+    relay(res, await brainCall("/api/brain/boards/safe/file", "POST", { name: name.slice(0, 200), mime: typeof mime === "string" ? mime.slice(0, 100) : undefined, contentBase64 }));
+  } catch (e) { next(e); }
+});
 caeliaRouter.post("/caelia/memory/items/:id/:action", async (req, res, next) => {
   try {
     const { id, action } = req.params;
@@ -121,7 +151,14 @@ caeliaRouter.post("/caelia/skills/:id/:action", async (req, res, next) => {
     const { id, action } = req.params;
     if (!SKILL_ID.test(id) || !["learned", "learning", "remove"].includes(action)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
     safeAudit("skill-" + action, { id });
-    relay(res, await brainCall(`/api/brain/skills/${id}/${action}`, "POST", {}));
+    relay(res, await brainCall(`/api/brain/skills/${id}/${action}`, "POST", typeof req.body?.note === "string" ? { note: req.body.note.slice(0, 500) } : {}));
+  } catch (e) { next(e); }
+});
+
+caeliaRouter.post("/caelia/skills/study", async (req, res, next) => {
+  try {
+    const skills = Array.isArray(req.body?.skills) ? req.body.skills.filter((i) => typeof i === "string" && SKILL_ID.test(i)).slice(0, 8) : undefined;
+    safeAudit("skills-study", {}); relay(res, await brainCall("/api/brain/skills/study", "POST", { skills }));
   } catch (e) { next(e); }
 });
 
