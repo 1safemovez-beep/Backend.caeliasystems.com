@@ -56,6 +56,8 @@ app.use((req, res, next) => {
   next();
 });
 
+// Safe Folder files may be bigger than other requests. The sign-in is checked before the big body is read.
+app.post("/api/caelia/boards/safe/file", cors, requireAuth, express.json({ limit: "5mb" }), (_req, _res, next) => next());
 app.use(express.json({ limit: "2mb" }));
 
 // CORS: only the origins listed in DASHBOARD_ORIGIN (comma-separated allowed).
