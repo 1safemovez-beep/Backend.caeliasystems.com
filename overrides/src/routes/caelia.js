@@ -162,6 +162,32 @@ caeliaRouter.post("/caelia/skills/study", async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// The Orchestrator: her jobs, the delegation map, the Brain Module checklist, and the files she was given.
+for (const at of ["/jobs", "/map", "/files"]) caeliaRouter.get("/caelia" + at, async (_req, res, next) => { try { relay(res, await brainCall("/api/brain" + at)); } catch (e) { next(e); } });
+// Are the apps on her list up? Checked on a tap, never on a timer.
+caeliaRouter.post("/caelia/apps/check", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/apps/check", "POST", {})); } catch (e) { next(e); } });
+// A file she made, for Alicia to open.
+caeliaRouter.get("/caelia/made/:id", async (req, res, next) => { try { const { id } = req.params; if (!/^[A-Za-z0-9_-]+$/.test(id)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" }); relay(res, await brainCall(`/api/brain/made/${id}`)); } catch (e) { next(e); } });
+caeliaRouter.post("/caelia/files/rest", async (_req, res, next) => { try { safeAudit("files-rest", {}); relay(res, await brainCall("/api/brain/files/rest", "POST", {})); } catch (e) { next(e); } });
+caeliaRouter.post("/caelia/jobs", async (req, res, next) => {
+  try {
+    if (typeof req.body?.task !== "string" || !req.body.task.trim()) return res.status(400).json({ ok: false, error: "Say what needs doing." });
+    safeAudit("job-start", {}); relay(res, await brainCall("/api/brain/jobs", "POST", { task: req.body.task.slice(0, 2000) }));
+  } catch (e) { next(e); }
+});
+caeliaRouter.post("/caelia/jobs/:id/:what", async (req, res, next) => {
+  try {
+    const { id, what } = req.params; if (!/^[A-Za-z0-9_-]+$/.test(id) || !["yes", "no", "answer", "again", "skip", "stop", "good", "better"].includes(what)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    safeAudit("job-" + what, { id }); relay(res, await brainCall(`/api/brain/jobs/${id}/${what}`, "POST", { words: typeof req.body?.words === "string" ? req.body.words.slice(0, 1000) : undefined }));
+  } catch (e) { next(e); }
+});
+caeliaRouter.post("/caelia/agents/:id/:what", async (req, res, next) => {
+  try {
+    const { id, what } = req.params; if (!/^[a-z0-9-]+$/.test(id) || !["yes", "no"].includes(what)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    safeAudit("agent-" + what, { id }); relay(res, await brainCall(`/api/brain/agents/${id}/${what}`, "POST", {}));
+  } catch (e) { next(e); }
+});
+
 // Tasks Alicia and Caelia share. (The older /api/tasks list stays on this server and Caelia never sees it.)
 caeliaRouter.get("/caelia/tasks", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/tasks")); } catch (e) { next(e); } });
 caeliaRouter.post("/caelia/tasks", async (req, res, next) => {

@@ -30,7 +30,7 @@ filesRouter.post("/files", upload.single("file"), audit("upload", "file"), async
     const r = run("INSERT INTO files_meta (filename, original_name, mime, size, uploaded_by) VALUES (?,?,?,?,?)",
       req.file.filename, req.file.originalname, req.file.mimetype, req.file.size, "alicia");
     const meta = get("SELECT * FROM files_meta WHERE id=?", r.lastInsertRowid);
-    let brain = { sent: false, reason: "NOT_READABLE", note: `Saved. Caelia cannot read .${String(req.file.originalname || "").split(".").pop().toLowerCase() || "that kind of"} files yet. She reads text files, PDFs and pictures (PNG, JPEG, GIF, WebP).` };
+    let brain = { sent: false, reason: "NOT_READABLE", note: `Saved. Caelia cannot read .${String(req.file.originalname || "").split(".").pop().toLowerCase() || "that kind of"} files yet. She reads text files, PDFs, Word, Excel, PowerPoint and pictures (PNG, JPEG, GIF, WebP).` };
     const PIC = /^image\/(png|jpe?g|gif|webp)$/i;
     const stored = join(config.storageDir, req.file.filename);
     if (isText(req.file)) {
@@ -41,17 +41,17 @@ filesRouter.post("/files", upload.single("file"), audit("upload", "file"), async
       else {
         const b = await brainCall("/api/brain/material", "POST", { title: req.file.originalname, text });
         brain = b.ok && b.data?.ok
-          ? { sent: true, parts: b.data.parts, saved: b.data.saved, note: "Caelia received it as study material." }
+          ? { sent: true, parts: b.data.parts, saved: b.data.saved, note: "Caelia has it and is working out the main points." }
           : { sent: false, reason: b.error || b.data?.error || "BRAIN_REFUSED", note: "Saved here, but the brain did not take it." };
       }
-    } else if (req.file.mimetype === "application/pdf" || PIC.test(req.file.mimetype || "")) {
+    } else if (req.file.mimetype === "application/pdf" || PIC.test(req.file.mimetype || "") || /\.(docx|xlsx|pptx)$/i.test(req.file.originalname || "")) {
       if (req.file.size > 10 * 1024 * 1024) brain = { sent: false, reason: "TOO_BIG", note: "Saved, but it is over 10 MB, which is the most she can read at once." };
       else {
         let data = "";
         try { data = (await readFile(stored)).toString("base64"); } catch { /* handled below */ }
         const b = data ? await brainCall("/api/brain/material/file", "POST", { title: req.file.originalname, mime: req.file.mimetype, data }) : { ok: false, error: "FILE_UNREADABLE" };
         brain = b.ok && b.data?.ok
-          ? { sent: true, parts: b.data.parts, saved: b.data.saved, note: "Caelia read it and filed what she found as study material." }
+          ? { sent: true, parts: b.data.parts, saved: b.data.saved, note: "Caelia read it and is working out the main points." }
           : { sent: false, reason: b.data?.error || b.error || "BRAIN_REFUSED", note: "Saved here. " + (b.data?.error || "Caelia could not read it just now.") };
       }
     }
