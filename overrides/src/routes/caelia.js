@@ -164,6 +164,10 @@ caeliaRouter.post("/caelia/skills/study", async (req, res, next) => {
 
 // The Orchestrator: her jobs, the delegation map, the Brain Module checklist, and the files she was given.
 for (const at of ["/jobs", "/map", "/files"]) caeliaRouter.get("/caelia" + at, async (_req, res, next) => { try { relay(res, await brainCall("/api/brain" + at)); } catch (e) { next(e); } });
+// The library door: find a book page, have her write lessons, and say yes or no to each one.
+caeliaRouter.get("/caelia/library", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/library")); } catch (e) { next(e); } });
+caeliaRouter.post("/caelia/library/:what", async (req, res, next) => { try { if (!["find", "study"].includes(req.params.what)) return res.status(404).json({ ok: false, error: "NOT_FOUND" }); const { about, page } = req.body || {}; relay(res, await brainCall(`/api/brain/library/${req.params.what}`, "POST", { about: String(about || "").slice(0, 200), page: String(page || "").slice(0, 250) })); } catch (e) { next(e); } });
+caeliaRouter.post("/caelia/library/lessons/:id/:answer", async (req, res, next) => { try { const { id, answer } = req.params; if (!/^[A-Za-z0-9_-]+$/.test(id) || !["yes", "no"].includes(answer)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" }); safeAudit("library-lesson", { id, answer }); relay(res, await brainCall(`/api/brain/library/lessons/${id}/${answer}`, "POST", {})); } catch (e) { next(e); } });
 // Are the apps on her list up? Checked on a tap, never on a timer.
 caeliaRouter.post("/caelia/apps/check", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/apps/check", "POST", {})); } catch (e) { next(e); } });
 // A file she made, for Alicia to open.
