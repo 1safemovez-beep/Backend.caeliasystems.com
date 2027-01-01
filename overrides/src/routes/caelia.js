@@ -164,6 +164,8 @@ caeliaRouter.post("/caelia/skills/study", async (req, res, next) => {
 
 // The Orchestrator: her jobs, the delegation map, the Brain Module checklist, and the files she was given.
 for (const at of ["/jobs", "/map", "/files"]) caeliaRouter.get("/caelia" + at, async (_req, res, next) => { try { relay(res, await brainCall("/api/brain" + at)); } catch (e) { next(e); } });
+// Are the apps on her list up? Checked on a tap, never on a timer.
+caeliaRouter.post("/caelia/apps/check", async (_req, res, next) => { try { relay(res, await brainCall("/api/brain/apps/check", "POST", {})); } catch (e) { next(e); } });
 // A file she made, for Alicia to open.
 caeliaRouter.get("/caelia/made/:id", async (req, res, next) => { try { const { id } = req.params; if (!/^[A-Za-z0-9_-]+$/.test(id)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" }); relay(res, await brainCall(`/api/brain/made/${id}`)); } catch (e) { next(e); } });
 caeliaRouter.post("/caelia/files/rest", async (_req, res, next) => { try { safeAudit("files-rest", {}); relay(res, await brainCall("/api/brain/files/rest", "POST", {})); } catch (e) { next(e); } });
