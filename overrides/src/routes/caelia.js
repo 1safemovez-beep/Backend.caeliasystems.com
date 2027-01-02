@@ -208,7 +208,7 @@ caeliaRouter.post("/caelia/tasks", async (req, res, next) => {
 caeliaRouter.post("/caelia/tasks/:id/:action", async (req, res, next) => {
   try {
     const { id, action } = req.params;
-    if (!SKILL_ID.test(id) || !["check", "back", "remove"].includes(action)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
+    if (!SKILL_ID.test(id) || !["start", "check", "back", "remove"].includes(action)) return res.status(400).json({ ok: false, error: "BAD_REQUEST" });
     safeAudit("task-" + action, { id });
     relay(res, await brainCall(`/api/brain/tasks/${id}/${action}`, "POST", typeof req.body?.note === "string" ? { note: req.body.note.slice(0, 500) } : {}));
   } catch (e) { next(e); }
